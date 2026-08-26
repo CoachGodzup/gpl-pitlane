@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/gpl-pitlane-core",
     "crates/gpl-pitlane-cli",
+    "crates/gpl-pitlane-gui",
 ]
 
 [workspace.package]

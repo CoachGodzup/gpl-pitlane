@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPL Pitlane</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Step indicator -->
+    <div class="steps">
+      <div class="step active" data-step="1">1</div>
+      <div class="step-line"></div>
+      <div class="step" data-step="2">2</div>
+      <div class="step-line"></div>
+      <div class="step" data-step="3">3</div>
+      <div class="step-line"></div>
+      <div class="step" data-step="4">4</div>
+    </div>
+
+    <!-- Step 1: Welcome -->
+    <div class="panel active" id="panel-1">
+      <div class="hero">
+        <h1>GPL Pitlane</h1>
+        <p class="subtitle">The all-in-one installer for Grand Prix Legends</p>
+        <p class="tagline">Install the game, apply community patches, and hit the track.</p>
+      </div>
+      <div class="actions">
+        <button class="btn primary" onclick="goTo(2)">Get Started</button>
+      </div>
+    </div>
+
+    <!-- Step 2: Select ISO -->
+    <div class="panel" id="panel-2">
+      <h2>Select GPL ISO</h2>
+      <p>Browse to your Grand Prix Legends ISO file.</p>
+      <div class="file-select">
+        <input type="text" id="iso-path" placeholder="No file selected" readonly />
+        <button class="btn" onclick="browseIso()">Browse</button>
+      </div>
+      <div id="iso-status" class="status hidden"></div>
+      <div class="actions">
+        <button class="btn" onclick="goTo(1)">Back</button>
+        <button class="btn primary" id="btn-next-2" disabled onclick="goTo(3)">Next</button>
+      </div>
+    </div>
+
+    <!-- Step 3: Install -->
+    <div class="panel" id="panel-3">
+      <h2>Installing</h2>
+      <div class="progress-container">
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <p class="progress-text" id="progress-text">Preparing...</p>
+      </div>
+      <div class="log" id="log"></div>
+      <div class="actions">
+        <button class="btn" id="btn-back-3" onclick="goTo(2)" disabled>Back</button>
+      </div>
+    </div>
+
+    <!-- Step 4: Done -->
+    <div class="panel" id="panel-4">
+      <div class="hero">
+        <h2>Installation Complete</h2>
+        <p id="done-message">GPL is ready to race.</p>
+      </div>
+      <div class="actions">
+        <button class="btn primary" onclick="window.__TAURI__.window.getCurrent().close()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/@tauri-apps/api@2"></script>
+  <script src="app.js"></script>
+</body>
+</html>

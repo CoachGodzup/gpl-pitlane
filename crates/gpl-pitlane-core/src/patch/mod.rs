@@ -28,7 +28,7 @@ pub struct PatchDef {
 }
 
 /// Result of applying a patch.
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub struct PatchResult {
     pub patch_id: String,
     pub success: bool,
