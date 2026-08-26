@@ -21,6 +21,14 @@ GPL Pitlane is a Rust installer for Grand Prix Legends. It reads a game ISO, ins
 - Commit messages: conventional commits (`feat:`, `fix:`, `docs:`, `refactor:`)
 - No `unsafe` without explicit justification and a comment explaining why
 
+## Git Commits
+
+- **Commit atomici, specifici per feature** — un commit = una feature/fix/docs atomica. Non raggruppare feature non correlate nello stesso commit.
+- Ogni commit deve essere buildabile (`cargo test` + `cargo clippy -- -D warnings` passano).
+- Messaggio in conventional commits con scope opzionale: `feat(controller): supporta DualSense Bluetooth`
+- Preferisci 3 commit piccoli e focalizzati a 1 commit gigante. Esempio: `feat(core): ...` + `docs(controller): ...` + `feat(agent): ...` separati.
+- Prima di `git push` verifica `git status`, `git diff`, `git log --oneline -10` e pusha solo ciò che è intenzionale.
+
 ## Key Rules
 
 - **Never commit ISO files or game assets** — these are user-owned
