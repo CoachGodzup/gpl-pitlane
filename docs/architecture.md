@@ -266,7 +266,12 @@ version = "2.0.2"
 
 **Primary target: Windows 11** (x86_64-pc-windows-msvc)
 
-Future platform support (Linux, macOS) is tracked in the roadmap but not implemented yet. The core crate is designed to be platform-agnostic to ease future porting. All Windows-specific code (DEP exceptions, registry, shortcuts) lives behind `#[cfg(target_os = "windows")]` gates.
+Future platform support is tracked in the roadmap but constrained by GPL itself:
+
+- **Linux** — feasible via Wine/Proton (`docs/linux.md`, `docs/steam-deck.md`). `gpl.exe` remains x86 Win32 emulated.
+- **macOS Apple Silicon** — installer is `universal-apple-darwin` but GPL is a 1998 Windows 98 32-bit x86 game with no native port. **macOS support is best-effort via an external Wine/CrossOver bottle** (`docs/macos.md`): works through macOS 27 via Rosetta 2, requires native ARM64 Wine+FEX after macOS 28. Pitlane only installs/patches; game runtime is external and not guaranteed.
+
+The core crate is designed to be platform-agnostic to ease future porting. All Windows-specific code (DEP exceptions, registry, shortcuts) lives behind `#[cfg(target_os = "windows")]` gates; macOS glue behind `#[cfg(target_os = "macos")]`.
 
 ## Error Handling
 
