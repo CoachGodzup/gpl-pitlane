@@ -67,11 +67,7 @@ impl PatchEngine {
     }
 
     /// Validate that all dependencies are met for a patch.
-    pub fn validate_dependencies(
-        &self,
-        patch_id: &str,
-        config: &InstallConfig,
-    ) -> Result<()> {
+    pub fn validate_dependencies(&self, patch_id: &str, config: &InstallConfig) -> Result<()> {
         let patch = self.find_patch(patch_id)?;
         for dep in &patch.depends_on {
             if !config.is_patch_applied(dep) {
@@ -125,7 +121,9 @@ impl PatchEngine {
 
         // Download the patch if it has a URL and isn't already cached
         let patch_content = if let Some(url) = &patch.download_url {
-            let cache_path = game_path.join("repository").join(format!("{}.zip", patch.id));
+            let cache_path = game_path
+                .join("repository")
+                .join(format!("{}.zip", patch.id));
             download_patch(url, &cache_path, patch.sha256.as_deref()).await?;
             Some(cache_path)
         } else {
@@ -138,7 +136,7 @@ impl PatchEngine {
         }
 
         // Apply the patch
-        let apply_result = apply_patch_files(&patch, game_path, patch_content.as_deref()).await;
+        let apply_result = apply_patch_files(patch, game_path, patch_content.as_deref()).await;
 
         if let Some(cb) = progress {
             cb(&patch.id, 90, 100);
@@ -146,7 +144,7 @@ impl PatchEngine {
 
         match apply_result {
             Ok(()) => {
-                config.mark_patch_applied(&patch.id, &patch.version, Some(backup_dir));
+                config.mark_patch_applied(&patch.id, &patch.version, Some(backup_dir.clone()));
                 if let Some(cb) = progress {
                     cb(&patch.id, 100, 100);
                 }
@@ -159,7 +157,7 @@ impl PatchEngine {
             }
             Err(e) => {
                 // Rollback
-                rollback_patch(&patch, game_path, &backup_dir)?;
+                rollback_patch(patch, game_path, &backup_dir)?;
                 Ok(PatchResult {
                     patch_id: patch.id.clone(),
                     success: false,
@@ -205,11 +203,7 @@ impl PatchEngine {
     }
 }
 
-async fn download_patch(
-    url: &str,
-    cache_path: &Path,
-    expected_sha256: Option<&str>,
-) -> Result<()> {
+async fn download_patch(url: &str, cache_path: &Path, expected_sha256: Option<&str>) -> Result<()> {
     if cache_path.exists() {
         // Verify checksum if we have one
         if let Some(expected) = expected_sha256 {
@@ -269,7 +263,7 @@ fn file_sha256(path: &Path) -> Result<String> {
 }
 
 async fn apply_patch_files(
-    patch: &PatchDef,
+    _patch: &PatchDef,
     game_path: &Path,
     patch_archive: Option<&Path>,
 ) -> Result<()> {

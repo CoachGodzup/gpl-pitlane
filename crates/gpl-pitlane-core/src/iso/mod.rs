@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use isomage::{detect_and_parse_filesystem, extract_node, TreeNode};
 
@@ -35,7 +35,7 @@ impl GplLanguage {
 
     pub fn from_iso_label(label: &str) -> Option<Self> {
         let upper = label.to_uppercase();
-        if upper.contains("US") || upper.contains("ENGLISH") {
+        if upper.contains("US") || upper.contains("ENU") || upper.contains("ENGLISH") {
             Some(GplLanguage::Us)
         } else if upper.contains("UK") || upper.contains("BRITISH") {
             Some(GplLanguage::Uk)
@@ -64,16 +64,16 @@ pub type ProgressCallback = Box<dyn Fn(u64, u64) + Send + Sync>;
 
 /// Open and validate a GPL ISO file.
 pub fn open_iso(iso_path: &Path) -> Result<GplIso> {
-    let file = std::fs::File::open(iso_path).map_err(|e| {
-        GplError::Iso(format!(
-            "Cannot open ISO at {}: {e}",
-            iso_path.display()
-        ))
-    })?;
+    let mut file = std::fs::File::open(iso_path)
+        .map_err(|e| GplError::Iso(format!("Cannot open ISO at {}: {e}", iso_path.display())))?;
 
-    let root = detect_and_parse_filesystem(file).map_err(|e| {
-        GplError::Iso(format!("Failed to parse ISO filesystem: {e}"))
-    })?;
+    let filename = iso_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("gpl.iso");
+
+    let root = detect_and_parse_filesystem(&mut file, filename)
+        .map_err(|e| GplError::Iso(format!("Failed to parse ISO filesystem: {e}")))?;
 
     // Validate that this looks like a GPL ISO
     let has_gpl_exe = root.find_node("/gpl.exe").is_some()
@@ -105,7 +105,16 @@ impl GplIso {
     }
 
     /// Extract the entire ISO to a target directory.
-    pub fn extract_to(&self, target_dir: &Path, progress: Option<&ProgressCallback>) -> Result<()> {
+    pub fn extract_to(
+        &self,
+        iso_path: &Path,
+        target_dir: &Path,
+        progress: Option<&ProgressCallback>,
+    ) -> Result<()> {
+        let mut file = std::fs::File::open(iso_path).map_err(|e| {
+            GplError::Iso(format!("Cannot open ISO at {}: {e}", iso_path.display()))
+        })?;
+
         let files = self.files();
         let total = files.len() as u64;
 
@@ -115,9 +124,10 @@ impl GplIso {
             }
 
             // Find the node
-            let node = self.root.find_node(file_path).ok_or_else(|| {
-                GplError::Iso(format!("Cannot find node: {file_path}"))
-            })?;
+            let node = self
+                .root
+                .find_node(file_path)
+                .ok_or_else(|| GplError::Iso(format!("Cannot find node: {file_path}")))?;
 
             if node.is_directory {
                 let dir_path = target_dir.join(file_path.trim_start_matches('/'));
@@ -130,9 +140,9 @@ impl GplIso {
                 std::fs::create_dir_all(parent)?;
             }
 
-            extract_node(node, &out_path).map_err(|e| {
-                GplError::Iso(format!("Failed to extract {file_path}: {e}"))
-            })?;
+            let out_str = out_path.to_string_lossy().to_string();
+            extract_node(&mut file, node, &out_str)
+                .map_err(|e| GplError::Iso(format!("Failed to extract {file_path}: {e}")))?;
         }
 
         if let Some(cb) = progress {
@@ -199,10 +209,22 @@ mod tests {
     #[test]
     fn test_language_detection() {
         assert_eq!(GplLanguage::from_iso_label("ENU"), Some(GplLanguage::Us));
-        assert_eq!(GplLanguage::from_iso_label("Deutsch"), Some(GplLanguage::Ger));
-        assert_eq!(GplLanguage::from_iso_label("Francais"), Some(GplLanguage::Fra));
-        assert_eq!(GplLanguage::from_iso_label("Italiano"), Some(GplLanguage::Ita));
-        assert_eq!(GplLanguage::from_iso_label("Espanol"), Some(GplLanguage::Spa));
+        assert_eq!(
+            GplLanguage::from_iso_label("Deutsch"),
+            Some(GplLanguage::Ger)
+        );
+        assert_eq!(
+            GplLanguage::from_iso_label("Francais"),
+            Some(GplLanguage::Fra)
+        );
+        assert_eq!(
+            GplLanguage::from_iso_label("Italiano"),
+            Some(GplLanguage::Ita)
+        );
+        assert_eq!(
+            GplLanguage::from_iso_label("Espanol"),
+            Some(GplLanguage::Spa)
+        );
     }
 
     #[test]

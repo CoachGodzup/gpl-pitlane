@@ -6,12 +6,12 @@ Phased development plan for GPL Pitlane. Each phase builds on the previous one.
 
 **Goal**: Working Cargo workspace that compiles.
 
-- [ ] Cargo workspace with `gpl-pitlane-core` and `gpl-pitlane-cli`
-- [ ] `thiserror` error types in core
-- [ ] Basic CLI with `clap` (install/patch/status subcommands)
-- [ ] `patch-manifest.toml` with all 16 patches
-- [ ] CI pipeline: `cargo check`, `cargo clippy`, `cargo fmt`
-- [ ] `.gitignore` update (add `target/`, `Cargo.lock` for libs)
+- [x] Cargo workspace with `gpl-pitlane-core` and `gpl-pitlane-cli`
+- [x] `thiserror` error types in core
+- [x] Basic CLI with `clap` (install/patch/status subcommands)
+- [x] `patch-manifest.toml` with all 16 patches
+- [x] CI pipeline: `cargo check`, `cargo clippy`, `cargo fmt`
+- [x] `.gitignore` update (add `target/`, `Cargo.lock` for libs)
 
 **Deliverable**: `cargo build` passes, CLI shows help text.
 

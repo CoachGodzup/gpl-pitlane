@@ -78,16 +78,19 @@ async fn main() -> Result<()> {
             force,
             no_patches,
         } => cmd_install(&iso, &target, force, no_patches).await?,
-        Commands::Patch { target, all, id } => {
-            cmd_patch(&target, all, id).await?
-        }
+        Commands::Patch { target, all, id } => cmd_patch(&target, all, id).await?,
         Commands::Status { target } => cmd_status(&target)?,
     }
 
     Ok(())
 }
 
-async fn cmd_install(iso_path: &PathBuf, target: &PathBuf, force: bool, no_patches: bool) -> Result<()> {
+async fn cmd_install(
+    iso_path: &std::path::Path,
+    target: &std::path::Path,
+    force: bool,
+    no_patches: bool,
+) -> Result<()> {
     // Check if installation already exists
     if target.join("gpl.exe").exists() && !force {
         anyhow::bail!(
@@ -114,14 +117,15 @@ async fn cmd_install(iso_path: &PathBuf, target: &PathBuf, force: bool, no_patch
     );
 
     let pb_clone = pb.clone();
-    gpl_iso.extract_to(target, Some(Box::new(move |current, total| {
+    let progress_cb: gpl_pitlane_core::iso::ProgressCallback = Box::new(move |current, total| {
         pb_clone.set_length(total);
         pb_clone.set_position(current);
-    })))?;
+    });
+    gpl_iso.extract_to(iso_path, target, Some(&progress_cb))?;
     pb.finish_with_message("extraction complete");
 
     // Save initial config
-    let mut config = InstallConfig::new(target.clone(), &gpl_iso.language().to_string());
+    let mut config = InstallConfig::new(target.to_path_buf(), &gpl_iso.language().to_string());
     config.save(target)?;
     println!("Base installation complete.");
 
@@ -152,28 +156,29 @@ async fn cmd_install(iso_path: &PathBuf, target: &PathBuf, force: bool, no_patch
     Ok(())
 }
 
-async fn cmd_patch(target: &PathBuf, all: bool, id: Option<String>) -> Result<()> {
+async fn cmd_patch(target: &std::path::Path, all: bool, id: Option<String>) -> Result<()> {
     let mut config = InstallConfig::load(target)?;
 
     let engine = PatchEngine::from_builtin()?;
 
     let pb = ProgressBar::new(0);
     pb.set_style(
-        ProgressStyle::with_template(
-            "{spinner:.green} [{bar:40.cyan/blue}] {msg}",
-        )?
-        .progress_chars("#>-"),
+        ProgressStyle::with_template("{spinner:.green} [{bar:40.cyan/blue}] {msg}")?
+            .progress_chars("#>-"),
     );
 
     let pb_clone = pb.clone();
-    let progress: gpl_pitlane_core::patch::PatchProgress = Box::new(move |patch_id, current, total| {
-        pb_clone.set_message(format!("{patch_id}: {current}/{total}"));
-        pb_clone.set_position(current);
-        pb_clone.set_length(total);
-    });
+    let progress: gpl_pitlane_core::patch::PatchProgress =
+        Box::new(move |patch_id, current, total| {
+            pb_clone.set_message(format!("{patch_id}: {current}/{total}"));
+            pb_clone.set_position(u64::from(current));
+            pb_clone.set_length(u64::from(total));
+        });
 
     if let Some(patch_id) = id {
-        let result = engine.apply_patch(&patch_id, target, &mut config, Some(&progress)).await?;
+        let result = engine
+            .apply_patch(&patch_id, target, &mut config, Some(&progress))
+            .await?;
         if result.success {
             println!("\nPatch '{}' applied successfully.", result.patch_id);
         } else {
@@ -184,7 +189,9 @@ async fn cmd_patch(target: &PathBuf, all: bool, id: Option<String>) -> Result<()
             );
         }
     } else if all {
-        let results = engine.apply_all(target, &mut config, Some(&progress)).await?;
+        let results = engine
+            .apply_all(target, &mut config, Some(&progress))
+            .await?;
         let applied = results.iter().filter(|r| r.success).count();
         let failed = results.iter().filter(|r| !r.success).count();
         println!("\nPatches applied: {applied}, failed: {failed}");
@@ -206,15 +213,29 @@ async fn cmd_patch(target: &PathBuf, all: bool, id: Option<String>) -> Result<()
     Ok(())
 }
 
-fn cmd_status(target: &PathBuf) -> Result<()> {
+fn cmd_status(target: &std::path::Path) -> Result<()> {
     if !iso::detect_installation(target) {
         println!("No GPL installation found at: {}", target.display());
         return Ok(());
     }
 
     println!("GPL installation: {}", target.display());
-    println!("  gpl.exe: {}", if target.join("gpl.exe").exists() { "present" } else { "MISSING" });
-    println!("  core.ini: {}", if target.join("core.ini").exists() { "present" } else { "MISSING" });
+    println!(
+        "  gpl.exe: {}",
+        if target.join("gpl.exe").exists() {
+            "present"
+        } else {
+            "MISSING"
+        }
+    );
+    println!(
+        "  core.ini: {}",
+        if target.join("core.ini").exists() {
+            "present"
+        } else {
+            "MISSING"
+        }
+    );
 
     match InstallConfig::load(target) {
         Ok(config) => {

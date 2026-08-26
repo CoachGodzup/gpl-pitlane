@@ -77,13 +77,16 @@ impl InstallConfig {
 
     /// Check if a patch has been applied.
     pub fn is_patch_applied(&self, patch_id: &str) -> bool {
-        self.patches
-            .get(patch_id)
-            .is_some_and(|p| p.applied)
+        self.patches.get(patch_id).is_some_and(|p| p.applied)
     }
 
     /// Mark a patch as applied.
-    pub fn mark_patch_applied(&mut self, patch_id: &str, version: &str, backup_path: Option<PathBuf>) {
+    pub fn mark_patch_applied(
+        &mut self,
+        patch_id: &str,
+        version: &str,
+        backup_path: Option<PathBuf>,
+    ) {
         self.patches.insert(
             patch_id.to_string(),
             PatchState {
@@ -97,9 +100,7 @@ impl InstallConfig {
 
     /// Check if a mod is installed.
     pub fn is_mod_installed(&self, mod_id: &str) -> bool {
-        self.mods
-            .get(mod_id)
-            .is_some_and(|m| m.installed)
+        self.mods.get(mod_id).is_some_and(|m| m.installed)
     }
 
     /// Mark a mod as installed.
@@ -135,7 +136,7 @@ pub struct ModEntry {
 }
 
 impl ModRegistry {
-    pub fn from_str(s: &str) -> Result<Self> {
+    pub fn parse(s: &str) -> Result<Self> {
         let registry: Self = toml::from_str(s)?;
         Ok(registry)
     }
@@ -149,10 +150,13 @@ impl ModRegistry {
 fn chrono_free_now() -> String {
     // Use a simple ISO-like timestamp
     // For a real app we'd use chrono or time crate
-    format!("{:?}", std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs())
+    format!(
+        "{:?}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs()
+    )
 }
 
 #[cfg(test)]
@@ -188,7 +192,7 @@ description = "1955 F1 season mod"
 download_url = "http://example.com/gpl55.zip"
 size_bytes = 52428800
 "#;
-        let registry = ModRegistry::from_str(toml_str).unwrap();
+        let registry = ModRegistry::parse(toml_str).unwrap();
         assert_eq!(registry.mods.len(), 1);
         assert_eq!(registry.mods[0].id, "gpl55");
     }

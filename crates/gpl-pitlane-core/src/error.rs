@@ -9,10 +9,7 @@ pub enum GplError {
     InvalidGplIso { reason: String },
 
     #[error("Patch error: {patch_name} — {reason}")]
-    Patch {
-        patch_name: String,
-        reason: String,
-    },
+    Patch { patch_name: String, reason: String },
 
     #[error("Patch dependency not met: {0}")]
     PatchDependency(String),
