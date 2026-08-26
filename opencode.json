@@ -5,26 +5,6 @@
     "docs": {
       "path": "docs",
       "description": "GPL Pitlane project documentation — architecture, patches, mods, INI schemas"
-    },
-    "gplworld": {
-      "url": "http://www.gplworld.de/",
-      "description": "GPL community hub — mods, patches, guides, easy installation guide"
-    },
-    "gpladdons": {
-      "url": "https://gpladdons.the-fastlane.co.uk/",
-      "description": "GPL addons database — 3000+ tracks, cars, tools, patches"
-    },
-    "thefastlane": {
-      "url": "https://forums.the-fastlane.co.uk/",
-      "description": "GPL community forums — discussions, releases, support"
-    },
-    "srmz": {
-      "url": "https://srmz.the-fastlane.co.uk/",
-      "description": "Sim Racing Mirror Zone — GPL file hosting, patch downloads"
-    },
-    "gplps": {
-      "url": "https://www.gplps.org/",
-      "description": "Grand Prix Legends Preservation Society — original installer project"
     }
   },
   "agent": {
