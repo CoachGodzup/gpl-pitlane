@@ -1,0 +1,47 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["AGENTS.md"],
+  "references": {
+    "docs": {
+      "path": "docs",
+      "description": "GPL Pitlane project documentation — architecture, patches, mods, INI schemas"
+    },
+    "gplworld": {
+      "url": "http://www.gplworld.de/",
+      "description": "GPL community hub — mods, patches, guides, easy installation guide"
+    },
+    "gpladdons": {
+      "url": "https://gpladdons.the-fastlane.co.uk/",
+      "description": "GPL addons database — 3000+ tracks, cars, tools, patches"
+    },
+    "thefastlane": {
+      "url": "https://forums.the-fastlane.co.uk/",
+      "description": "GPL community forums — discussions, releases, support"
+    },
+    "srmz": {
+      "url": "https://srmz.the-fastlane.co.uk/",
+      "description": "Sim Racing Mirror Zone — GPL file hosting, patch downloads"
+    },
+    "gplps": {
+      "url": "https://www.gplps.org/",
+      "description": "Grand Prix Legends Preservation Society — original installer project"
+    }
+  },
+  "agent": {
+    "gpl-expert": {
+      "description": "GPL domain knowledge agent. Use when researching GPL community, mods, patches, or compatibility.",
+      "mode": "subagent",
+      "prompt": "You are a GPL (Grand Prix Legends) domain expert. You know the game's file structure, community patches, mod ecosystem, and GEM+ integration. Reference docs/gpl-structure.md, docs/patches.md, and docs/mods.md when answering questions."
+    },
+    "rust-dev": {
+      "description": "Rust/Tauri development agent. Use when writing or reviewing Rust code for this project.",
+      "mode": "subagent",
+      "prompt": "You are a Rust developer working on GPL Pitlane. Follow the workspace structure in docs/architecture.md. Use thiserror for library errors, anyhow for binaries. Core crate must stay platform-agnostic. All code must pass cargo clippy with no warnings."
+    },
+    "patch-manager": {
+      "description": "Patch orchestration agent. Use when working on patch ordering, downloads, or application logic.",
+      "mode": "subagent",
+      "prompt": "You manage the GPL patch pipeline. Patches must be applied in strict dependency order as defined in crates/gpl-pitlane-core/patch-manifest.toml. Always validate dependencies before applying. Always backup before modifying files."
+    }
+  }
+}

@@ -1,2 +1,72 @@
-# gpl-pitlane
-Grand Prix Legends one stop for all stuff (install, mod, patch...)
+# GPL Pitlane
+
+**The all-in-one installer for Grand Prix Legends**
+
+GPL Pitlane is a modern installer written in Rust that makes installing Grand Prix Legends on Windows effortless. Starting from an original game ISO, it installs the game, applies all community patches in the correct order, and lets you download and manage mods — all through a clean graphical interface.
+
+## Features
+
+- **ISO Installation** — Reads the original GPL ISO directly, no mounting required
+- **Automatic Patching** — Applies all community patches in the correct dependency order
+- **Mod Downloads** — Download and install mods (1955, 1965, 1966, 1967, 1968, 1969, Can-Am, Sports Cars, and more)
+- **Modern GUI** — Web-based interface powered by Tauri, responsive and intuitive
+- **Multi-Install Profiles** — Manage multiple GPL installations, backup and restore
+- **Windows 11 Native** — Built for Windows 11 (future platform support in roadmap)
+
+## Tech Stack
+
+| Component | Technology |
+|-----------|------------|
+| Core | Rust |
+| GUI | Tauri + WebView (HTML/CSS/JS) |
+| ISO Reader | `isomage` (pure-Rust ISO 9660/UDF) |
+| Installer | NSIS via Tauri Bundler |
+| HTTP/Download | `reqwest` + `tokio` |
+| Archive Extraction | `zip` crate |
+| Configuration | `serde` + `toml` |
+
+## Documentation
+
+- [Technical Architecture](docs/architecture.md)
+- [GPL Folder Structure](docs/gpl-structure.md)
+- [Community Patches](docs/patches.md)
+- [Mod System](docs/mods.md)
+- [Implementation Roadmap](docs/roadmap.md)
+- [Vibe Coding Guide](AGENTS.md)
+
+## Requirements
+
+- **Original Grand Prix Legends CD or ISO** — You must own the original game disc or a backup ISO image. GPL Pitlane does **not** provide, distribute, or include the game files. It only installs and patches what you already own.
+- **Windows 11** (x86_64)
+- **~500 MB free disk space** for the base install + patches
+
+## Quick Start (Development)
+
+```bash
+# Prerequisites: Rust toolchain, Node.js, Tauri CLI
+cargo install tauri-cli
+
+# Run in development mode
+cargo tauri dev
+
+# Build release installer
+cargo tauri build
+```
+
+## License
+
+MIT
+
+## Credits
+
+Thanks to the entire Grand Prix Legends community for keeping this simulator alive for over 25 years. Special thanks to:
+
+- **Papyrus / Sierra** — for creating Grand Prix Legends
+- **GPL World** (http://www.gplworld.de/) — the main community hub for mods, patches, and guides
+- **GPLPS** (Grand Prix Legends Preservation Society) — for the original installer project
+- **GPL Addons / The Fastlane / SRMZ** — for hosting 3000+ addons and keeping the community together
+- **All patch and mod authors** — listed throughout the documentation
+
+---
+
+*Built with care by [Matteo Garza](https://github.com/matteo-garza) and [big pickle](https://opencode.ai).* 🏎️
