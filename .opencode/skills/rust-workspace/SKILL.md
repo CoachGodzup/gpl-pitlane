@@ -1,9 +1,9 @@
 ---
-name: rust-tauri
-description: Use when writing or reviewing Rust code for GPL Pitlane, working with Tauri, or debugging workspace compilation issues.
+name: rust-workspace
+description: Use when writing or reviewing Rust code for GPL Pitlane or debugging workspace compilation issues.
 ---
 
-# Rust + Tauri Development Skill
+# Rust Development Skill
 
 Use this skill when implementing features in the GPL Pitlane Rust codebase.
 
@@ -63,10 +63,7 @@ config.save(&game_path)?;
 
 ## Build Commands
 ```bash
-cargo check --workspace
-cargo clippy --workspace -- -D warnings
-cargo fmt --check
-cargo test --workspace
+just check
 ```
 
 ## Adding Dependencies

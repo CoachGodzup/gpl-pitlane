@@ -6,14 +6,16 @@
 
 **🏁 The all-in-one installer for Grand Prix Legends 🏁**
 
-GPL Pitlane is a modern installer written in Rust that makes installing Grand Prix Legends on Windows effortless. Starting from an original game ISO, it installs the game, applies all community patches in the correct order, and lets you download and manage mods — all through a clean graphical interface.
+GPL Pitlane is a modern installer written in Rust that makes installing Grand Prix Legends on Windows effortless. Starting from an original game ISO, it installs the game, applies all community patches in the correct order, and lets you download and manage mods — all through a simple interface.
+
+> **Status**: being rebuilt, not usable yet. See the [roadmap](docs/roadmap.md).
 
 ## Features
 
 - **ISO Installation** — Reads the original GPL ISO directly, no mounting required
 - **Automatic Patching** — Applies all community patches in the correct dependency order
 - **Mod Downloads** — Download and install mods (1955, 1965, 1966, 1967, 1968, 1969, Can-Am, Sports Cars, and more)
-- **Modern GUI** — Web-based interface powered by Tauri, responsive and intuitive
+- **Native GUI** — One lightweight interface per operating system (planned)
 - **Multi-Install Profiles** — Manage multiple GPL installations, backup and restore
 - **Windows 11 Native** — Built for Windows 11 (future platform support in roadmap, like Steam Deck, Linux or Apple Silicon, depends on feasibility)
 
@@ -22,9 +24,8 @@ GPL Pitlane is a modern installer written in Rust that makes installing Grand Pr
 | Component | Technology |
 |-----------|------------|
 | Core | Rust |
-| GUI | Tauri + WebView (HTML/CSS/JS) |
+| GUI | Native Win32 (planned) |
 | ISO Reader | `isomage` (pure-Rust ISO 9660/UDF) |
-| Installer | NSIS via Tauri Bundler |
 | HTTP/Download | `reqwest` + `tokio` |
 | Archive Extraction | `zip` crate |
 | Configuration | `serde` + `toml` |
@@ -48,14 +49,12 @@ GPL Pitlane is a modern installer written in Rust that makes installing Grand Pr
 ## Quick Start (Development)
 
 ```bash
-# Prerequisites: Rust toolchain, Node.js, Tauri CLI
-cargo install tauri-cli
+# Prerequisites: rustup, then:
+brew install just cargo-nextest cargo-deny bacon
 
-# Run in development mode
-cargo tauri dev
-
-# Build release installer
-cargo tauri build
+just          # list the commands
+just check    # run every check
+just run --help
 ```
 
 ## License

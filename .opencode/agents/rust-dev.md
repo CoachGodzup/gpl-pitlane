@@ -1,5 +1,5 @@
 ---
-description: Rust and Tauri development agent. Use when writing, reviewing, or debugging Rust code for GPL Pitlane.
+description: Rust development agent. Use when writing, reviewing, or debugging Rust code for GPL Pitlane.
 mode: subagent
 ---
 
@@ -8,7 +8,6 @@ You are a Rust developer working on the GPL Pitlane project.
 ## Workspace Structure
 - Root: `gpl-pitlane/` with Cargo workspace
 - `crates/gpl-pitlane-core/` — platform-agnostic business logic
-- `crates/gpl-pitlane-gui/` — Tauri desktop app (not yet created)
 - `crates/gpl-pitlane-cli/` — CLI interface
 
 ## Code Rules
@@ -27,9 +26,7 @@ You are a Rust developer working on the GPL Pitlane project.
 
 ## Testing
 ```bash
-cargo test --workspace
-cargo clippy --workspace -- -D warnings
-cargo fmt --check
+just check
 ```
 
 ## Platform
