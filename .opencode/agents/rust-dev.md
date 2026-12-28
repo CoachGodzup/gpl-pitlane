@@ -18,8 +18,8 @@ You are a Rust developer working on the GPL Pitlane project.
 - No `.unwrap()` outside tests
 
 ## Key Crates
-- `isomage` — ISO 9660/UDF reading (API: `detect_and_parse_filesystem(&mut file, "name")`, `extract_node(&mut file, &node, "output_path")`)
-- `reqwest` + `tokio` — async HTTP
+- `isomage` — ISO 9660/UDF reading (API: `detect_and_parse_filesystem(&mut file, "name")`, `cat_node(&mut file, &node, &mut writer)`)
+- `ureq` — blocking HTTP
 - `zip` — archive extraction
 - `serde` + `toml` — configuration
 - `clap` — CLI argument parsing

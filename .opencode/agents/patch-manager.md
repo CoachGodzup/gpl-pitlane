@@ -13,7 +13,7 @@ You manage the GPL patch pipeline for GPL Pitlane.
 
 ## Rules
 - Always validate `depends_on` before applying a patch
-- Always backup files to `repository/<patch_id>/` before modifying
+- Always backup files to `repository/backups/<patch_id>/` before modifying
 - Always verify checksums after download
 - On failure, rollback from backup — never leave a partial apply
 - Track state in `gpl-pitlane.toml` (which patches are applied)

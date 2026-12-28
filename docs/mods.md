@@ -97,7 +97,7 @@ players/
 GPL Pitlane does **not** bundle mods. It downloads them on-demand from official community sources:
 
 1. **Mod Registry** — A TOML file listing all available mods with download URLs, sizes, checksums
-2. **Download** — Async download via `reqwest` with progress reporting
+2. **Download** — Download via `ureq` with progress reporting
 3. **Extraction** — Extract mod archive to the GPL directory
 4. **Configuration** — Update GEM+ profiles, season files, create player profiles
 
