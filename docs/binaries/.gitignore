@@ -1,0 +1,4 @@
+# Binari di terzi: solo in locale, vedi MANIFEST.md
+*
+!.gitignore
+!MANIFEST.md
