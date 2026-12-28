@@ -63,10 +63,7 @@ enum Commands {
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::from_default_env()
-                .add_directive("gpl_pitlane=debug".parse().unwrap()),
-        )
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .init();
 
     let cli = Cli::parse();
@@ -79,7 +76,7 @@ async fn main() -> Result<()> {
             no_patches,
         } => cmd_install(&iso, &target, force, no_patches).await?,
         Commands::Patch { target, all, id } => cmd_patch(&target, all, id).await?,
-        Commands::Status { target } => cmd_status(&target)?,
+        Commands::Status { target } => cmd_status(&target),
     }
 
     Ok(())
@@ -213,10 +210,10 @@ async fn cmd_patch(target: &std::path::Path, all: bool, id: Option<String>) -> R
     Ok(())
 }
 
-fn cmd_status(target: &std::path::Path) -> Result<()> {
+fn cmd_status(target: &std::path::Path) {
     if !iso::detect_installation(target) {
         println!("No GPL installation found at: {}", target.display());
-        return Ok(());
+        return;
     }
 
     println!("GPL installation: {}", target.display());
@@ -255,6 +252,4 @@ fn cmd_status(target: &std::path::Path) -> Result<()> {
             println!("  Config: not found (run 'gpl-pitlane install' to initialize)");
         }
     }
-
-    Ok(())
 }

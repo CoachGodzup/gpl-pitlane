@@ -8,9 +8,9 @@ GPL Pitlane is a Rust installer for Grand Prix Legends. It reads a game ISO, ins
 
 ## Architecture
 
-- **Cargo workspace** with 3 crates: `gpl-pitlane-core`, `gpl-pitlane-gui` (Tauri), `gpl-pitlane-cli`
+- **Cargo workspace**: `gpl-pitlane-core`, `gpl-pitlane-cli`; planned crates in `docs/architecture.md`
 - Core crate is **platform-agnostic** — no `win32` APIs directly. Windows-specific code goes behind `#[cfg(target_os = "windows")]`
-- GUI communicates with core via Tauri commands (async)
+- One native GUI per OS, without logic of its own. No WebView
 - All patch application goes through `PatchEngine` trait/struct
 - Config state lives in `gpl-pitlane.toml` inside the GPL install directory
 
@@ -41,9 +41,7 @@ GPL Pitlane is a Rust installer for Grand Prix Legends. It reads a game ISO, ins
 ## Testing
 
 ```bash
-cargo test --workspace              # All tests
-cargo clippy --workspace -- -D warnings  # Lint (deny warnings)
-cargo fmt --check                   # Format check
+just check   # lint, tests, Windows type-check, dependencies, format
 ```
 
 ## INI Editing Policy

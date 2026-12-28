@@ -39,6 +39,7 @@ pub struct ModState {
 
 impl InstallConfig {
     /// Create a new config for a fresh installation.
+    #[must_use]
     pub fn new(game_path: PathBuf, language: &str) -> Self {
         Self {
             install: InstallInfo {
@@ -76,6 +77,7 @@ impl InstallConfig {
     }
 
     /// Check if a patch has been applied.
+    #[must_use]
     pub fn is_patch_applied(&self, patch_id: &str) -> bool {
         self.patches.get(patch_id).is_some_and(|p| p.applied)
     }
@@ -99,6 +101,7 @@ impl InstallConfig {
     }
 
     /// Check if a mod is installed.
+    #[must_use]
     pub fn is_mod_installed(&self, mod_id: &str) -> bool {
         self.mods.get(mod_id).is_some_and(|m| m.installed)
     }
@@ -141,6 +144,7 @@ impl ModRegistry {
         Ok(registry)
     }
 
+    #[must_use]
     pub fn find(&self, id: &str) -> Option<&ModEntry> {
         self.mods.iter().find(|m| m.id == id)
     }

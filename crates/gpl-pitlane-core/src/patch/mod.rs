@@ -46,6 +46,7 @@ pub struct PatchEngine {
 
 impl PatchEngine {
     /// Create a new engine from a manifest.
+    #[must_use]
     pub fn new(manifest: PatchManifest) -> Self {
         Self { manifest }
     }
@@ -58,6 +59,7 @@ impl PatchEngine {
     }
 
     /// Get the ordered list of patches that still need to be applied.
+    #[must_use]
     pub fn pending_patches(&self, config: &InstallConfig) -> Vec<&PatchDef> {
         self.manifest
             .patches
@@ -136,7 +138,7 @@ impl PatchEngine {
         }
 
         // Apply the patch
-        let apply_result = apply_patch_files(patch, game_path, patch_content.as_deref()).await;
+        let apply_result = apply_patch_files(patch, game_path, patch_content.as_deref());
 
         if let Some(cb) = progress {
             cb(&patch.id, 90, 100);
@@ -208,11 +210,10 @@ async fn download_patch(url: &str, cache_path: &Path, expected_sha256: Option<&s
         // Verify checksum if we have one
         if let Some(expected) = expected_sha256 {
             let actual = file_sha256(cache_path)?;
-            if actual != expected {
-                std::fs::remove_file(cache_path)?;
-            } else {
+            if actual == expected {
                 return Ok(());
             }
+            std::fs::remove_file(cache_path)?;
         } else {
             return Ok(());
         }
@@ -262,7 +263,7 @@ fn file_sha256(path: &Path) -> Result<String> {
     Ok(hex::encode(result))
 }
 
-async fn apply_patch_files(
+fn apply_patch_files(
     _patch: &PatchDef,
     game_path: &Path,
     patch_archive: Option<&Path>,
@@ -274,7 +275,7 @@ async fn apply_patch_files(
 
         for i in 0..archive.len() {
             let mut entry = archive.by_index(i)?;
-            let out_path = game_path.join(entry.mangled_name());
+            let out_path = game_path.join(entry.mangled_name()?);
 
             if entry.is_dir() {
                 std::fs::create_dir_all(&out_path)?;

@@ -1,71 +1,95 @@
 # Implementation Roadmap
 
-Phased development plan for GPL Pitlane. Each phase builds on the previous one.
+Restart plan, 2026-12-28. Replaces the previous phases 0-4: several items were ticked
+but do not work (see "Known defects").
 
-## Phase 0 — Project Scaffold ✅
+## Decisions
 
-**Goal**: Working Cargo workspace that compiles.
+- **Windows 11 only** for now. Development happens on macOS; the core only handles files.
+- **One Rust core, one thin native GUI per OS.** Windows: Win32 controls from Rust. macOS, later: SwiftUI.
+- **Tauri is dropped.**
+- **The installer must stay under 20 MB**, checked in CI. It never bundles the game or mods.
+- **No kernel drivers.** Never install `papycpu.sys`, `papycpu2.sys`, `papyjoy.sys` or `vcpu2.vxd`.
+- **No game files or third-party binaries in this repo.** Tests that need them read a local
+  folder from `GPL_FIXTURES` and are reported as skipped when it is missing.
 
-- [x] Cargo workspace with `gpl-pitlane-core` and `gpl-pitlane-cli`
-- [x] `thiserror` error types in core
-- [x] Basic CLI with `clap` (install/patch/status subcommands)
-- [x] `patch-manifest.toml` with all 16 patches
-- [x] CI pipeline: `cargo check`, `cargo clippy`, `cargo fmt`
-- [x] `.gitignore` update
+Reference material (manuals, GEM+ XML patches, binaries manifest) lives in the GPL-reborn repo, `docs/`.
 
-## Phase 1 — ISO Reader ✅
+## Known defects
 
-**Goal**: Open a GPL ISO, validate it, extract files.
+- 12 of 16 patches have no `download_url`: `apply_patch` does nothing and marks them as applied.
+- 3 patches point to `.exe` files, but the engine opens every download as a ZIP.
+- No patch in the manifest has a SHA-256.
+- Rollback restores listed files only; files added by a patch are left behind.
+- `patch-manifest.toml` has wrong data: Avus and Riverside are listed as original tracks,
+  Kyalami and Mexico are missing. `modifies_files` paths were never checked against an install.
+- ISO language silently falls back to US. ISO code was never tested on a real disc image.
 
-- [x] Integrate `isomage` crate for ISO 9660/UDF parsing
-- [x] Validate ISO contains GPL content (`gpl.exe`, `setup.exe`)
-- [x] Detect language variant (US/UK/GER/FRA/ITA/SPA)
-- [x] Extract all files to target directory with progress callbacks
-- [x] `detect_installation()` — check if a path has an existing GPL install
-- [x] Unit tests for language detection and config
+## Phase 1 - Stop lying
 
-## Phase 2 — Patch Engine ✅
+- [ ] `apply_patch` returns an error when a patch has nothing to apply
+- [ ] Download requires a SHA-256; reject unknown archive types
+- [ ] Unknown ISO language is an error, or an explicit user choice
+- [ ] Rollback also removes files added by the patch
+- [x] Remove `gpl-pitlane-gui` (Tauri); update README, AGENTS.md and architecture.md
+- [ ] Windows job in CI passes (written, not run yet)
+- [ ] Evaluate `ureq` instead of `reqwest` + `tokio`
 
-**Goal**: Apply patches in correct order with backup/rollback.
+**Done when**: every reported success is backed by a test that checks the files.
 
-- [x] `PatchEngine` struct: load manifest, validate dependencies
-- [x] Download patches from URLs (async via `reqwest`)
-- [x] SHA-256 checksum verification
-- [x] File backup before each patch → `repository/<patch_id>/`
-- [x] Patch application (zip extraction over game directory)
-- [x] Rollback on failure (restore from backup)
-- [x] Progress callbacks for GUI integration
-- [x] Config state tracking (`gpl-pitlane.toml`)
+## Phase 2 - GEM+ patch engine
 
-## Phase 3 — GUI ✅
+- [ ] Parse `<GPLPatch>` XML: `ExeSection`, `BinaryPatch`, `Relocation`, `ResourceString`
+- [ ] Read and write PE files, adding and growing sections
+- [ ] Relocation types `0x0006` (absolute) and `0x0014` (relative)
+- [ ] Update string resources
+- [ ] Check the SHA-256 of the input `gpl.exe`; refuse unknown versions
+- [ ] Report overlapping writes; keep the order (10/90 and 21/60 overlap in gpl67)
+- [ ] Write to a temporary file, then replace; keep the original
+- [ ] CLI: `gpl-pitlane exe build` and `gpl-pitlane exe diff`
+- [ ] Explain the 21 bytes that still differ in the prototype
 
-**Goal**: Tauri-based graphical installer.
+**Done when**: `gpl.exe` + the 21 gpl67 patches matches the `gplc67.exe` shipped in GPLPS 1.08,
+with every remaining difference documented.
 
-- [x] Tauri project setup (`gpl-pitlane-gui` crate)
-- [x] Wizard-style install flow (welcome → ISO selection → patches → done)
-- [x] Progress bars, log viewer
-- [x] Settings page (install path, patch selection)
-- [x] Dark theme with racing aesthetic
-- [x] Tauri commands bridging to core library
-- [x] Error display with retry options
+## Phase 3 - Install from the user's ISO
 
-**Deliverable**: `cargo tauri dev` launches the installer GUI.
+- [ ] Test extraction on a real ISO (**needs a user-supplied copy**)
+- [ ] Map the disc layout to the installed layout
+- [ ] Rebuild the patch list from what GPLPS 1.08 actually does, one verified entry at a time
+- [ ] Decide per patch: apply our own XML, download, or ask the user for the file;
+      check redistribution rights
+- [ ] Edit `app.ini`, `core.ini`, `player.ini` preserving comments, order, encoding and user values
+- [ ] Repair and uninstall
+- [ ] Check that GPL starts and keeps correct time on Windows 11 without the Papyrus drivers
 
-## Phase 4 — Polish & Distribution 🚧
+**Done when**: from ISO to a finished race on the test PC, using only the CLI.
 
-**Goal**: Production-ready Windows installer.
+## Phase 4 - Player Info crash
 
-- [ ] NSIS/MSI installer packaging via Tauri bundler
-- [ ] Auto-update mechanism
-- [ ] Repair mode (verify + re-apply broken patches)
-- [ ] INI schema documentation (`docs/ini-schemas/`)
-- [ ] INI editor module for launcher functionality
-- [ ] Windows 11 DEP exception setup
-- [ ] Desktop shortcut creation
-- [ ] Start menu entry
-- [ ] Uninstaller
+Reported with GPLPS + GEM+: opening the player screen crashes. Cause unknown.
+Test on Windows 11. Change one thing at a time:
 
-**Deliverable**: Single `.exe` installer downloadable by end users.
+- [ ] Record the faulting module and exception code from Event Viewer
+- [ ] `gpl.exe` directly vs the GEM+ generated exe
+- [ ] Pribluda off vs on (1.1.2.1 supports a single `roglv2.dll` build and not `rastd3d7.dll`)
+- [ ] `roglv2.dll` vs `rd3d7v2.dll`
+- [ ] NVIDIA vs integrated GPU, if the laptop has both
+- [ ] New vs existing player
+- [ ] Fix it, or ship a default configuration that avoids it
+
+**Done when**: Player Info opens, saves and closes with every supported renderer.
+
+## Phase 5 - Windows GUI and release
+
+- [ ] Choose the Win32 crate with a small prototype: size, high DPI, keyboard, screen reader
+- [ ] Wizard: ISO, folder, options, progress, result; no logic outside the core
+- [ ] Clear errors, with a log the user can export
+- [ ] Installer with shortcuts and uninstaller, no administrator rights if possible
+- [ ] CI fails above 20 MB
+- [ ] Code signing: evaluate cost and SmartScreen behaviour
+
+**Done when**: a clean Windows 11 PC goes from download to race without a terminal.
 
 ---
 
@@ -122,7 +146,7 @@ GPL on Apple Silicon — the hard problem.
 - [ ] Rosetta 2 lifecycle management (full support through macOS 27, limited after)
 - [ ] Wine/CrossOver FEX without Rosetta (native ARM64 Wine path)
 - [ ] Parallels x86 VM evaluation (likely too slow — 1 vCPU, no USB)
-- [ ] Tauri universal-apple-darwin build target
+- [ ] Native SwiftUI front end over `gpl-pitlane-core`
 - [ ] Controller support via IOKit/GameController framework
 - [ ] Performance benchmarks and feasibility report
 
