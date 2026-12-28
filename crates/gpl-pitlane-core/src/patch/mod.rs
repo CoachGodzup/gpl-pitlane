@@ -1,4 +1,12 @@
-use std::path::{Path, PathBuf};
+//! Applies community patches in dependency order.
+//!
+//! A patch is recorded as applied only after its files are in place. If anything fails, the
+//! game goes back to how it was before that patch.
+
+mod download;
+mod files;
+
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
@@ -6,7 +14,6 @@ use crate::config::InstallConfig;
 use crate::error::{GplError, Result};
 
 /// The ordered list of patches to apply.
-/// Each patch has an ID, a version, dependencies, and an apply function.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PatchManifest {
     pub patches: Vec<PatchDef>,
@@ -22,21 +29,16 @@ pub struct PatchDef {
     pub sha256: Option<String>,
     #[serde(default)]
     pub depends_on: Vec<String>,
-    /// Files this patch modifies (for backup/rollback).
-    #[serde(default)]
-    pub modifies_files: Vec<String>,
 }
 
-/// Result of applying a patch.
-#[derive(Debug, Serialize)]
-pub struct PatchResult {
+/// What happened to one patch in [`PatchEngine::apply_all`].
+#[derive(Debug)]
+pub struct PatchOutcome {
     pub patch_id: String,
-    pub success: bool,
-    pub backup_path: Option<PathBuf>,
-    pub error: Option<String>,
+    pub result: Result<()>,
 }
 
-/// Progress callback for patch operations.
+/// Progress callback: patch ID, current step, total steps.
 pub type PatchProgress = Box<dyn Fn(&str, u32, u32) + Send + Sync>;
 
 /// The patch engine orchestrates patch application in dependency order.
@@ -81,116 +83,68 @@ impl PatchEngine {
         Ok(())
     }
 
-    /// Apply a single patch. Downloads if needed, backs up, applies, verifies.
-    pub async fn apply_patch(
+    /// Download, verify and apply one patch, then save the new state in the game folder.
+    pub fn apply_patch(
         &self,
         patch_id: &str,
         game_path: &Path,
         config: &mut InstallConfig,
         progress: Option<&PatchProgress>,
-    ) -> Result<PatchResult> {
-        let patch = self.find_patch(patch_id)?;
-
-        // Validate dependencies
-        self.validate_dependencies(patch_id, config)?;
-
-        if let Some(cb) = progress {
-            cb(&patch.id, 0, 100);
-        }
-
-        // Create backup directory
-        let backup_dir = game_path.join("repository").join(&patch.id);
-        if backup_dir.exists() {
-            std::fs::remove_dir_all(&backup_dir)?;
-        }
-        std::fs::create_dir_all(&backup_dir)?;
-
-        // Backup files this patch will modify
-        for file in &patch.modifies_files {
-            let src = game_path.join(file);
-            if src.exists() {
-                let dst = backup_dir.join(file);
-                if let Some(parent) = dst.parent() {
-                    std::fs::create_dir_all(parent)?;
-                }
-                std::fs::copy(&src, &dst)?;
+    ) -> Result<()> {
+        let report = |step| {
+            if let Some(callback) = progress {
+                callback(patch_id, step, 2);
             }
-        }
-
-        if let Some(cb) = progress {
-            cb(&patch.id, 30, 100);
-        }
-
-        // Download the patch if it has a URL and isn't already cached
-        let patch_content = if let Some(url) = &patch.download_url {
-            let cache_path = game_path
-                .join("repository")
-                .join(format!("{}.zip", patch.id));
-            download_patch(url, &cache_path, patch.sha256.as_deref()).await?;
-            Some(cache_path)
-        } else {
-            // Built-in patch (files are embedded or already present)
-            None
         };
 
-        if let Some(cb) = progress {
-            cb(&patch.id, 60, 100);
+        let patch = self.find_patch(patch_id)?;
+        if config.is_patch_applied(patch_id) {
+            // Applying it again would replace the backup of the original files.
+            return Err(GplError::PatchAlreadyApplied(patch_id.to_string()));
         }
+        self.validate_dependencies(patch_id, config)?;
+        let (Some(url), Some(sha256)) = (&patch.download_url, &patch.sha256) else {
+            return Err(GplError::PatchUnavailable(patch_id.to_string()));
+        };
 
-        // Apply the patch
-        let apply_result = apply_patch_files(patch, game_path, patch_content.as_deref());
+        let repository = game_path.join("repository");
+        let backup = repository.join("backups").join(patch_id);
+        // Not recorded as applied, so any backup is left over from an interrupted run.
+        files::undo(game_path, &backup)?;
 
-        if let Some(cb) = progress {
-            cb(&patch.id, 90, 100);
-        }
+        report(0);
+        let downloads = repository.join("downloads");
+        std::fs::create_dir_all(&downloads)?;
+        let archive = downloads.join(patch_id);
+        download::fetch(url, sha256, &archive)?;
 
-        match apply_result {
-            Ok(()) => {
-                config.mark_patch_applied(&patch.id, &patch.version, Some(backup_dir.clone()));
-                if let Some(cb) = progress {
-                    cb(&patch.id, 100, 100);
-                }
-                Ok(PatchResult {
-                    patch_id: patch.id.clone(),
-                    success: true,
-                    backup_path: Some(backup_dir),
-                    error: None,
-                })
-            }
-            Err(e) => {
-                // Rollback
-                rollback_patch(patch, game_path, &backup_dir)?;
-                Ok(PatchResult {
-                    patch_id: patch.id.clone(),
-                    success: false,
-                    backup_path: Some(backup_dir),
-                    error: Some(e.to_string()),
-                })
-            }
-        }
+        report(1);
+        files::apply(patch_id, &archive, game_path, &backup)?;
+        config.mark_patch_applied(patch_id, &patch.version, Some(backup));
+        config.save(game_path)?;
+        report(2);
+        Ok(())
     }
 
-    /// Apply all pending patches in order.
-    pub async fn apply_all(
+    /// Try every pending patch in order. One failure does not stop unrelated patches.
+    pub fn apply_all(
         &self,
         game_path: &Path,
         config: &mut InstallConfig,
         progress: Option<&PatchProgress>,
-    ) -> Result<Vec<PatchResult>> {
-        let mut results = Vec::new();
-
-        for patch in &self.manifest.patches {
-            if config.is_patch_applied(&patch.id) {
-                continue;
-            }
-
-            let result = self
-                .apply_patch(&patch.id, game_path, config, progress)
-                .await?;
-            results.push(result);
-        }
-
-        Ok(results)
+    ) -> Vec<PatchOutcome> {
+        let pending: Vec<String> = self
+            .pending_patches(config)
+            .iter()
+            .map(|p| p.id.clone())
+            .collect();
+        pending
+            .into_iter()
+            .map(|patch_id| PatchOutcome {
+                result: self.apply_patch(&patch_id, game_path, config, progress),
+                patch_id,
+            })
+            .collect()
     }
 
     fn find_patch(&self, id: &str) -> Result<&PatchDef> {
@@ -205,169 +159,5 @@ impl PatchEngine {
     }
 }
 
-async fn download_patch(url: &str, cache_path: &Path, expected_sha256: Option<&str>) -> Result<()> {
-    if cache_path.exists() {
-        // Verify checksum if we have one
-        if let Some(expected) = expected_sha256 {
-            let actual = file_sha256(cache_path)?;
-            if actual == expected {
-                return Ok(());
-            }
-            std::fs::remove_file(cache_path)?;
-        } else {
-            return Ok(());
-        }
-    }
-
-    let response = reqwest::get(url)
-        .await
-        .map_err(|e| GplError::Download(e.to_string()))?;
-
-    if !response.status().is_success() {
-        return Err(GplError::Download(format!(
-            "HTTP {} from {url}",
-            response.status()
-        )));
-    }
-
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|e| GplError::Download(e.to_string()))?;
-
-    if let Some(parent) = cache_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(cache_path, &bytes)?;
-
-    // Verify checksum
-    if let Some(expected) = expected_sha256 {
-        let actual = file_sha256(cache_path)?;
-        if actual != expected {
-            std::fs::remove_file(cache_path)?;
-            return Err(GplError::Download(format!(
-                "Checksum mismatch: expected {expected}, got {actual}"
-            )));
-        }
-    }
-
-    Ok(())
-}
-
-fn file_sha256(path: &Path) -> Result<String> {
-    use sha2::{Digest, Sha256};
-    let bytes = std::fs::read(path)?;
-    let mut hasher = Sha256::new();
-    hasher.update(&bytes);
-    let result = hasher.finalize();
-    Ok(hex::encode(result))
-}
-
-fn apply_patch_files(
-    _patch: &PatchDef,
-    game_path: &Path,
-    patch_archive: Option<&Path>,
-) -> Result<()> {
-    if let Some(archive_path) = patch_archive {
-        // Extract zip archive over the game directory
-        let file = std::fs::File::open(archive_path)?;
-        let mut archive = zip::ZipArchive::new(file)?;
-
-        for i in 0..archive.len() {
-            let mut entry = archive.by_index(i)?;
-            let out_path = game_path.join(entry.mangled_name()?);
-
-            if entry.is_dir() {
-                std::fs::create_dir_all(&out_path)?;
-            } else {
-                if let Some(parent) = out_path.parent() {
-                    std::fs::create_dir_all(parent)?;
-                }
-                let mut out_file = std::fs::File::create(&out_path)?;
-                std::io::copy(&mut entry, &mut out_file)?;
-            }
-        }
-    }
-
-    // For built-in patches, the files are already in the right place
-    // (they were part of the ISO extraction or a previous step)
-
-    Ok(())
-}
-
-fn rollback_patch(patch: &PatchDef, game_path: &Path, backup_dir: &Path) -> Result<()> {
-    for file in &patch.modifies_files {
-        let backup = backup_dir.join(file);
-        let original = game_path.join(file);
-        if backup.exists() {
-            if let Some(parent) = original.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            std::fs::copy(&backup, &original)?;
-        }
-    }
-    Ok(())
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::config::InstallConfig;
-    use std::path::PathBuf;
-
-    fn test_manifest() -> PatchManifest {
-        PatchManifest {
-            patches: vec![
-                PatchDef {
-                    id: "base".to_string(),
-                    name: "Base Patch".to_string(),
-                    version: "1.0".to_string(),
-                    description: "First patch".to_string(),
-                    download_url: None,
-                    sha256: None,
-                    depends_on: vec![],
-                    modifies_files: vec![],
-                },
-                PatchDef {
-                    id: "second".to_string(),
-                    name: "Second Patch".to_string(),
-                    version: "1.0".to_string(),
-                    description: "Depends on base".to_string(),
-                    download_url: None,
-                    sha256: None,
-                    depends_on: vec!["base".to_string()],
-                    modifies_files: vec![],
-                },
-            ],
-        }
-    }
-
-    #[test]
-    fn test_pending_patches() {
-        let engine = PatchEngine::new(test_manifest());
-        let config = InstallConfig::new(PathBuf::from("."), "US");
-        let pending = engine.pending_patches(&config);
-        assert_eq!(pending.len(), 2);
-        assert_eq!(pending[0].id, "base");
-    }
-
-    #[test]
-    fn test_dependency_validation() {
-        let engine = PatchEngine::new(test_manifest());
-        let config = InstallConfig::new(PathBuf::from("."), "US");
-
-        // second requires base, which is not applied
-        let result = engine.validate_dependencies("second", &config);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_dependency_validation_met() {
-        let engine = PatchEngine::new(test_manifest());
-        let mut config = InstallConfig::new(PathBuf::from("."), "US");
-        config.mark_patch_applied("base", "1.0", None);
-
-        let result = engine.validate_dependencies("second", &config);
-        assert!(result.is_ok());
-    }
-}
+mod tests;

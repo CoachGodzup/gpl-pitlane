@@ -154,13 +154,16 @@ Papyrus 1.2.0.1
 
 ## Rollback Strategy
 
-Before applying each patch, the installer:
+For each patch, the installer:
 
-1. **Backs up** affected files to `repository/<patch_name>/`
-2. **Records** the backup location in `gpl-pitlane.toml`
+1. **Downloads** the archive and checks its SHA-256
+2. **Backs up** the files it will replace to `repository/backups/<patch_id>/`, with a journal of
+   the files and folders it will add
 3. **Applies** the patch
-4. **Verifies** the patch applied correctly (file checksums)
-5. **On failure**: rolls back from backup and reports error
+4. **Records** it in `gpl-pitlane.toml`
+5. **On failure**: restores replaced files, removes added ones and reports the error
+
+A patch interrupted half way is undone the next time it is applied.
 
 ## Future Patches
 

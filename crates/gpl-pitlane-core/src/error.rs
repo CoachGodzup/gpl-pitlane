@@ -14,6 +14,22 @@ pub enum GplError {
     #[error("Patch dependency not met: {0}")]
     PatchDependency(String),
 
+    #[error("Patch '{0}' cannot be applied: no verified download is available for it")]
+    PatchUnavailable(String),
+
+    #[error("Patch '{0}' is already applied")]
+    PatchAlreadyApplied(String),
+
+    #[error("Patch '{patch_name}' failed ({cause}) and the rollback failed too: {rollback}")]
+    RollbackFailed {
+        patch_name: String,
+        cause: String,
+        rollback: String,
+    },
+
+    #[error("Unknown language '{0}'. Use one of: US, UK, GER, FRA, ITA, SPA")]
+    UnknownLanguage(String),
+
     #[error("Config error: {0}")]
     Config(String),
 

@@ -28,8 +28,9 @@ New crates are created when their phase starts, not before.
 - **Progress**: the core reports through callbacks; each front end decides how to show it.
 - **State**: `gpl-pitlane.toml` in the game folder records what was really applied.
 - **Dependencies**: versions live only in the root `Cargo.toml`.
-- **Async**: downloads are the only reason for `tokio`. Phase 1 should evaluate a blocking
-  client such as `ureq`, which would remove async from the whole project.
+- **No async**: downloads are sequential, so a blocking client (`ureq`) is enough.
+- **Patches**: only ZIP files with a known SHA-256. Originals and a journal go to
+  `repository/backups/<id>/` before the game is touched; any failure undoes the patch.
 
 ## Tests
 

@@ -17,25 +17,20 @@ Reference material (manuals, GEM+ XML patches, binaries manifest) lives in the G
 
 ## Known defects
 
-- 12 of 16 patches have no `download_url`: `apply_patch` does nothing and marks them as applied.
-- 3 patches point to `.exe` files, but the engine opens every download as a ZIP.
-- No patch in the manifest has a SHA-256.
-- Rollback restores listed files only; files added by a patch are left behind.
-- `patch-manifest.toml` has wrong data: Avus and Riverside are listed as original tracks,
-  Kyalami and Mexico are missing. `modifies_files` paths were never checked against an install.
-- ISO language silently falls back to US. ISO code was never tested on a real disc image.
+- No built-in patch can be applied: none has a verified SHA-256, and 3 point to `.exe` files.
+  The list is rebuilt in phase 3.
+- ISO code was never tested on a real disc image. Any disc with a `setup.exe` passes the first check.
 
 ## Phase 1 - Stop lying
 
-- [ ] `apply_patch` returns an error when a patch has nothing to apply
-- [ ] Download requires a SHA-256; reject unknown archive types
-- [ ] Unknown ISO language is an error, or an explicit user choice
-- [ ] Rollback also removes files added by the patch
+- [x] `apply_patch` returns an error when a patch has nothing to apply
+- [x] Download requires a SHA-256; reject unknown archive types
+- [x] Unknown ISO language is an error, or an explicit user choice
+- [x] Rollback also removes files added by the patch
+- [x] ISO extraction wrote every file into a folder with its own name (`gpl.exe/gpl.exe`)
 - [x] Remove `gpl-pitlane-gui` (Tauri); update README, AGENTS.md and architecture.md
-- [ ] Windows job in CI passes (written, not run yet)
-- [ ] Evaluate `ureq` instead of `reqwest` + `tokio`
-
-**Done when**: every reported success is backed by a test that checks the files.
+- [x] Windows job in CI passes
+- [x] `ureq` instead of `reqwest` + `tokio`
 
 ## Phase 2 - GEM+ patch engine
 

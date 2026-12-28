@@ -26,7 +26,7 @@ GPL Pitlane is a modern installer written in Rust that makes installing Grand Pr
 | Core | Rust |
 | GUI | Native Win32 (planned) |
 | ISO Reader | `isomage` (pure-Rust ISO 9660/UDF) |
-| HTTP/Download | `reqwest` + `tokio` |
+| HTTP/Download | `ureq` |
 | Archive Extraction | `zip` crate |
 | Configuration | `serde` + `toml` |
 
