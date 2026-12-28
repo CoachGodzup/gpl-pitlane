@@ -1,6 +1,6 @@
 //! Controller compatibility — optimal `player.ini` presets for modern pads & wheels.
 //!
-//! GPL uses **DirectInput** (max 2 devices, `joy.cpl` order matters). This module
+//! GPL uses **`DirectInput`** (max 2 devices, `joy.cpl` order matters). This module
 //! is platform-agnostic: it does not touch Win32 HID, it only computes the INI
 //! values that `player.ini.md` and `docs/controller-settings.md` document.
 //! Actual OS enumeration / BT pairing is handled by the `controller-compatibility`
@@ -75,8 +75,9 @@ impl ControllerPreset {
         // wheel/pedals device IDs are 1-based controller order; caller fills actual order.
         // We provide sensible defaults (1 / 1-2) — GUI re-confirms via joy.cpl.
         let (wheel, pedals) = match self.kind {
-            ControllerKind::FanatecCsl | ControllerKind::FanatecDd => ("1", "2"),
-            ControllerKind::GenericWheel => ("1", "2"),
+            ControllerKind::FanatecCsl
+            | ControllerKind::FanatecDd
+            | ControllerKind::GenericWheel => ("1", "2"),
             _ if self.axis_layout == AxisLayout::WheelSeparatePedals => ("1", "2"),
             _ => ("1", "1"),
         };
@@ -97,6 +98,7 @@ impl ControllerPreset {
 
 /// Registry of all known-optimal presets (mirrors `docs/controller-settings.md`).
 #[must_use]
+#[expect(clippy::too_many_lines, reason = "a data table, not logic")]
 pub fn all_presets() -> Vec<ControllerPreset> {
     vec![
         ControllerPreset {
@@ -295,10 +297,10 @@ pub fn validate_preset(preset: &ControllerPreset) -> Result<(), String> {
     if preset.ffb_strength > 100 {
         return Err(format!("ffb_strength {} > 100", preset.ffb_strength));
     }
-    if let Some(deg) = preset.operating_range_deg {
-        if !(180..=1080).contains(&deg) {
-            return Err(format!("operating_range {deg} not in 180-1080"));
-        }
+    if let Some(deg) = preset.operating_range_deg
+        && !(180..=1080).contains(&deg)
+    {
+        return Err(format!("operating_range {deg} not in 180-1080"));
     }
     Ok(())
 }

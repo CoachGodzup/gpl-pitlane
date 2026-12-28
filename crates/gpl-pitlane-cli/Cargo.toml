@@ -1,15 +1,23 @@
 [package]
 name = "gpl-pitlane-cli"
+description = "Command line interface for GPL Pitlane"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
-description = "CLI interface for GPL Pitlane installer"
+publish.workspace = true
+
+[[bin]]
+name = "gpl-pitlane"
+path = "src/main.rs"
 
 [dependencies]
-gpl-pitlane-core = { path = "../gpl-pitlane-core" }
-clap.workspace = true
-tokio.workspace = true
 anyhow.workspace = true
-tracing.workspace = true
-tracing-subscriber.workspace = true
+clap.workspace = true
+gpl-pitlane-core.workspace = true
 indicatif.workspace = true
+tokio.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

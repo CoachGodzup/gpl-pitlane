@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use isomage::{detect_and_parse_filesystem, extract_node, TreeNode};
+use isomage::{TreeNode, detect_and_parse_filesystem, extract_node};
 
 use crate::error::{GplError, Result};
 
@@ -22,6 +22,7 @@ pub enum GplLanguage {
 }
 
 impl GplLanguage {
+    #[must_use]
     pub fn as_str(&self) -> &'static str {
         match self {
             GplLanguage::Us => "US",
@@ -33,6 +34,7 @@ impl GplLanguage {
         }
     }
 
+    #[must_use]
     pub fn from_iso_label(label: &str) -> Option<Self> {
         let upper = label.to_uppercase();
         if upper.contains("US") || upper.contains("ENU") || upper.contains("ENGLISH") {
@@ -95,11 +97,13 @@ pub fn open_iso(iso_path: &Path) -> Result<GplIso> {
 
 impl GplIso {
     /// List all files in the ISO.
+    #[must_use]
     pub fn files(&self) -> Vec<String> {
         collect_files(&self.root, "")
     }
 
     /// The detected language.
+    #[must_use]
     pub fn language(&self) -> GplLanguage {
         self.language
     }
@@ -154,6 +158,7 @@ impl GplIso {
 }
 
 /// Check if a directory looks like an existing GPL installation.
+#[must_use]
 pub fn detect_installation(path: &Path) -> bool {
     path.join("gpl.exe").exists() || path.join("core.ini").exists()
 }
