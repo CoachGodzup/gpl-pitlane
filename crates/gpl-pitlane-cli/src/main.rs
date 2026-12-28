@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use gpl_pitlane_core::config::InstallConfig;
-use gpl_pitlane_core::iso;
-use gpl_pitlane_core::patch::PatchEngine;
+use gpl_pitlane_core::iso::{self, GplLanguage};
+use gpl_pitlane_core::patch::{PatchEngine, PatchOutcome};
 use indicatif::{ProgressBar, ProgressStyle};
 
 #[derive(Parser)]
@@ -27,6 +27,10 @@ enum Commands {
         /// Installation directory
         #[arg(short, long, default_value = "C:\\Sierra\\GPL")]
         target: PathBuf,
+
+        /// Game language (US, UK, GER, FRA, ITA, SPA), if the disc does not say it
+        #[arg(short, long)]
+        language: Option<GplLanguage>,
 
         /// Force overwrite existing installation
         #[arg(long)]
@@ -60,8 +64,7 @@ enum Commands {
     },
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .init();
@@ -72,24 +75,26 @@ async fn main() -> Result<()> {
         Commands::Install {
             iso,
             target,
+            language,
             force,
             no_patches,
-        } => cmd_install(&iso, &target, force, no_patches).await?,
-        Commands::Patch { target, all, id } => cmd_patch(&target, all, id).await?,
+        } => cmd_install(&iso, &target, language, force, no_patches)?,
+        Commands::Patch { target, all, id } => cmd_patch(&target, all, id)?,
         Commands::Status { target } => cmd_status(&target),
     }
 
     Ok(())
 }
 
-async fn cmd_install(
+fn cmd_install(
     iso_path: &std::path::Path,
     target: &std::path::Path,
+    language: Option<GplLanguage>,
     force: bool,
     no_patches: bool,
 ) -> Result<()> {
     // Check if installation already exists
-    if target.join("gpl.exe").exists() && !force {
+    if iso::has_game(target) && !force {
         anyhow::bail!(
             "Installation already exists at {}. Use --force to overwrite.",
             target.display()
@@ -99,7 +104,10 @@ async fn cmd_install(
     // Open and validate ISO
     println!("Opening ISO: {}", iso_path.display());
     let gpl_iso = iso::open_iso(iso_path)?;
-    println!("Language detected: {}", gpl_iso.language());
+    let Some(language) = language.or(gpl_iso.language()) else {
+        anyhow::bail!("Cannot tell the game language from the disc. Choose it with --language.");
+    };
+    println!("Language: {language}");
 
     // Extract ISO
     println!("Extracting to: {}", target.display());
@@ -121,8 +129,16 @@ async fn cmd_install(
     gpl_iso.extract_to(iso_path, target, Some(&progress_cb))?;
     pb.finish_with_message("extraction complete");
 
+    if !iso::has_game(target) {
+        anyhow::bail!(
+            "The disc was copied to {}, but gpl.exe is not there: the game is not installed. \
+             This disc layout is not supported yet.",
+            target.display()
+        );
+    }
+
     // Save initial config
-    let mut config = InstallConfig::new(target.to_path_buf(), &gpl_iso.language().to_string());
+    let mut config = InstallConfig::new(target.to_path_buf(), &language.to_string());
     config.save(target)?;
     println!("Base installation complete.");
 
@@ -130,30 +146,14 @@ async fn cmd_install(
     if !no_patches {
         println!("\nApplying community patches...");
         let engine = PatchEngine::from_builtin()?;
-        let results = engine.apply_all(target, &mut config, None).await?;
-
-        let applied = results.iter().filter(|r| r.success).count();
-        let failed = results.iter().filter(|r| !r.success).count();
-        println!("\nPatches applied: {applied}, failed: {failed}");
-
-        for r in &results {
-            if !r.success {
-                println!(
-                    "  FAILED: {} — {}",
-                    r.patch_id,
-                    r.error.as_deref().unwrap_or("unknown error")
-                );
-            }
-        }
-
-        config.save(target)?;
+        report(&engine.apply_all(target, &mut config, None))?;
     }
 
     println!("\nDone! GPL is installed at: {}", target.display());
     Ok(())
 }
 
-async fn cmd_patch(target: &std::path::Path, all: bool, id: Option<String>) -> Result<()> {
+fn cmd_patch(target: &std::path::Path, all: bool, id: Option<String>) -> Result<()> {
     let mut config = InstallConfig::load(target)?;
 
     let engine = PatchEngine::from_builtin()?;
@@ -173,25 +173,10 @@ async fn cmd_patch(target: &std::path::Path, all: bool, id: Option<String>) -> R
         });
 
     if let Some(patch_id) = id {
-        let result = engine
-            .apply_patch(&patch_id, target, &mut config, Some(&progress))
-            .await?;
-        if result.success {
-            println!("\nPatch '{}' applied successfully.", result.patch_id);
-        } else {
-            println!(
-                "\nPatch '{}' failed: {}",
-                result.patch_id,
-                result.error.unwrap_or_default()
-            );
-        }
+        engine.apply_patch(&patch_id, target, &mut config, Some(&progress))?;
+        println!("\nPatch '{patch_id}' applied.");
     } else if all {
-        let results = engine
-            .apply_all(target, &mut config, Some(&progress))
-            .await?;
-        let applied = results.iter().filter(|r| r.success).count();
-        let failed = results.iter().filter(|r| !r.success).count();
-        println!("\nPatches applied: {applied}, failed: {failed}");
+        report(&engine.apply_all(target, &mut config, Some(&progress)))?;
     } else {
         let pending = engine.pending_patches(&config);
         if pending.is_empty() {
@@ -205,8 +190,24 @@ async fn cmd_patch(target: &std::path::Path, all: bool, id: Option<String>) -> R
         }
     }
 
-    pb.finish_with_message("done");
-    config.save(target)?;
+    Ok(())
+}
+
+/// Print what happened to each patch. Fails if any patch was not applied.
+fn report(outcomes: &[PatchOutcome]) -> Result<()> {
+    let mut failed = 0;
+    for outcome in outcomes {
+        match &outcome.result {
+            Ok(()) => println!("  OK      {}", outcome.patch_id),
+            Err(e) => {
+                failed += 1;
+                println!("  FAILED  {}: {e}", outcome.patch_id);
+            }
+        }
+    }
+    if failed > 0 {
+        anyhow::bail!("{failed} of {} patches were not applied", outcomes.len());
+    }
     Ok(())
 }
 
@@ -219,7 +220,7 @@ fn cmd_status(target: &std::path::Path) {
     println!("GPL installation: {}", target.display());
     println!(
         "  gpl.exe: {}",
-        if target.join("gpl.exe").exists() {
+        if iso::has_game(target) {
             "present"
         } else {
             "MISSING"

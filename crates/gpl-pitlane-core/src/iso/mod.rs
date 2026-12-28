@@ -1,6 +1,6 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use isomage::{TreeNode, detect_and_parse_filesystem, extract_node};
+use isomage::{TreeNode, cat_node, detect_and_parse_filesystem};
 
 use crate::error::{GplError, Result};
 
@@ -8,7 +8,7 @@ use crate::error::{GplError, Result};
 #[derive(Debug, Clone)]
 pub struct GplIso {
     root: TreeNode,
-    language: GplLanguage,
+    language: Option<GplLanguage>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,24 +33,20 @@ impl GplLanguage {
             GplLanguage::Spa => "SPA",
         }
     }
+}
 
-    #[must_use]
-    pub fn from_iso_label(label: &str) -> Option<Self> {
-        let upper = label.to_uppercase();
-        if upper.contains("US") || upper.contains("ENU") || upper.contains("ENGLISH") {
-            Some(GplLanguage::Us)
-        } else if upper.contains("UK") || upper.contains("BRITISH") {
-            Some(GplLanguage::Uk)
-        } else if upper.contains("GERMAN") || upper.contains("DEUTSCH") {
-            Some(GplLanguage::Ger)
-        } else if upper.contains("FRAN") || upper.contains("FRANCE") {
-            Some(GplLanguage::Fra)
-        } else if upper.contains("ITAL") || upper.contains("ITALIANO") {
-            Some(GplLanguage::Ita)
-        } else if upper.contains("SPAN") || upper.contains("ESPANOL") {
-            Some(GplLanguage::Spa)
-        } else {
-            None
+impl std::str::FromStr for GplLanguage {
+    type Err = GplError;
+
+    fn from_str(s: &str) -> Result<Self> {
+        match s.to_ascii_uppercase().as_str() {
+            "US" => Ok(Self::Us),
+            "UK" => Ok(Self::Uk),
+            "GER" => Ok(Self::Ger),
+            "FRA" => Ok(Self::Fra),
+            "ITA" => Ok(Self::Ita),
+            "SPA" => Ok(Self::Spa),
+            _ => Err(GplError::UnknownLanguage(s.to_string())),
         }
     }
 }
@@ -89,22 +85,15 @@ pub fn open_iso(iso_path: &Path) -> Result<GplIso> {
         });
     }
 
-    // Try to detect language from volume label or file structure
     let language = detect_language(&root);
 
     Ok(GplIso { root, language })
 }
 
 impl GplIso {
-    /// List all files in the ISO.
+    /// The detected language, or `None` if the disc does not say it clearly.
     #[must_use]
-    pub fn files(&self) -> Vec<String> {
-        collect_files(&self.root, "")
-    }
-
-    /// The detected language.
-    #[must_use]
-    pub fn language(&self) -> GplLanguage {
+    pub fn language(&self) -> Option<GplLanguage> {
         self.language
     }
 
@@ -119,34 +108,22 @@ impl GplIso {
             GplError::Iso(format!("Cannot open ISO at {}: {e}", iso_path.display()))
         })?;
 
-        let files = self.files();
+        let mut files = Vec::new();
+        collect_files(&self.root, Path::new(""), &mut files)?;
         let total = files.len() as u64;
 
-        for (i, file_path) in files.iter().enumerate() {
+        for (i, (path, node)) in files.iter().enumerate() {
             if let Some(cb) = progress {
                 cb(i as u64, total);
             }
-
-            // Find the node
-            let node = self
-                .root
-                .find_node(file_path)
-                .ok_or_else(|| GplError::Iso(format!("Cannot find node: {file_path}")))?;
-
-            if node.is_directory {
-                let dir_path = target_dir.join(file_path.trim_start_matches('/'));
-                std::fs::create_dir_all(&dir_path)?;
-                continue;
-            }
-
-            let out_path = target_dir.join(file_path.trim_start_matches('/'));
+            let out_path = target_dir.join(path);
             if let Some(parent) = out_path.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-
-            let out_str = out_path.to_string_lossy().to_string();
-            extract_node(&mut file, node, &out_str)
-                .map_err(|e| GplError::Iso(format!("Failed to extract {file_path}: {e}")))?;
+            // Not `extract_node`: it wants a folder, and prints every file to the terminal.
+            let mut out = std::fs::File::create(&out_path)?;
+            cat_node(&mut file, node, &mut out)
+                .map_err(|e| GplError::Iso(format!("Failed to extract {}: {e}", path.display())))?;
         }
 
         if let Some(cb) = progress {
@@ -157,84 +134,123 @@ impl GplIso {
     }
 }
 
+/// Check if the game program is in this directory.
+#[must_use]
+pub fn has_game(path: &Path) -> bool {
+    path.join("gpl.exe").is_file()
+}
+
 /// Check if a directory looks like an existing GPL installation.
 #[must_use]
 pub fn detect_installation(path: &Path) -> bool {
-    path.join("gpl.exe").exists() || path.join("core.ini").exists()
+    has_game(path) || path.join("core.ini").is_file()
 }
 
-fn collect_files(node: &TreeNode, prefix: &str) -> Vec<String> {
-    let mut files = Vec::new();
+/// Every file below `node`, with its path. Rejects names that could escape the target folder.
+fn collect_files<'a>(
+    node: &'a TreeNode,
+    parent: &Path,
+    files: &mut Vec<(PathBuf, &'a TreeNode)>,
+) -> Result<()> {
     for child in &node.children {
-        let path = if prefix.is_empty() {
-            format!("/{}", child.name)
-        } else {
-            format!("{}/{}", prefix, child.name)
-        };
-
+        let name = child.name.as_str();
+        if matches!(name, "" | "." | "..") || name.contains(['/', '\\', ':', '\0']) {
+            return Err(GplError::Iso(format!("Unsafe file name in ISO: {name:?}")));
+        }
+        let path = parent.join(name);
         if child.is_directory {
-            files.extend(collect_files(child, &path));
+            collect_files(child, &path, files)?;
         } else {
-            files.push(path);
+            files.push((path, child));
         }
     }
-    files
+    Ok(())
 }
 
-fn detect_language(root: &TreeNode) -> GplLanguage {
-    // Try volume label
-    // Fall back to checking for language-specific files
-    if root.find_node("/ENU").is_some() || root.find_node("/US").is_some() {
-        return GplLanguage::Us;
-    }
-    if root.find_node("/UK").is_some() {
-        return GplLanguage::Uk;
-    }
-    if root.find_node("/DEU").is_some() || root.find_node("/GER").is_some() {
-        return GplLanguage::Ger;
-    }
-    if root.find_node("/FRA").is_some() {
-        return GplLanguage::Fra;
-    }
-    if root.find_node("/ITA").is_some() {
-        return GplLanguage::Ita;
-    }
-    if root.find_node("/ESP").is_some() || root.find_node("/SPA").is_some() {
-        return GplLanguage::Spa;
-    }
-
-    // Default to US
-    GplLanguage::Us
+/// Language folders found on the disc. `None` when there are none, or more than one language.
+fn detect_language(root: &TreeNode) -> Option<GplLanguage> {
+    const FOLDERS: [(&str, GplLanguage); 9] = [
+        ("ENU", GplLanguage::Us),
+        ("US", GplLanguage::Us),
+        ("UK", GplLanguage::Uk),
+        ("DEU", GplLanguage::Ger),
+        ("GER", GplLanguage::Ger),
+        ("FRA", GplLanguage::Fra),
+        ("ITA", GplLanguage::Ita),
+        ("ESP", GplLanguage::Spa),
+        ("SPA", GplLanguage::Spa),
+    ];
+    let mut found = FOLDERS
+        .iter()
+        .filter(|(folder, _)| root.find_node(&format!("/{folder}")).is_some())
+        .map(|(_, language)| *language);
+    let first = found.next()?;
+    found.all(|other| other == first).then_some(first)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn disc(folders: &[&str]) -> TreeNode {
+        let mut root = TreeNode::new_directory("/".to_string());
+        for folder in folders {
+            root.add_child(TreeNode::new_directory((*folder).to_string()));
+        }
+        root
+    }
+
+    /// Extract a disc whose only file, `name`, holds the bytes 4..8 of the image.
+    fn extract(folder: &str, name: &str, target: &Path) -> Result<()> {
+        let image = target.join("disc.iso");
+        std::fs::write(&image, b"....DATA....").unwrap();
+        let mut dir = TreeNode::new_directory(folder.to_string());
+        dir.add_child(TreeNode::new_file_with_location(name.to_string(), 4, 4, 4));
+        let mut root = TreeNode::new_directory("/".to_string());
+        root.add_child(dir);
+        let iso = GplIso {
+            root,
+            language: None,
+        };
+        iso.extract_to(&image, &target.join("game"), None)
+    }
+
     #[test]
-    fn test_language_detection() {
-        assert_eq!(GplLanguage::from_iso_label("ENU"), Some(GplLanguage::Us));
+    fn extracts_files_at_their_path() {
+        let dir = tempfile::tempdir().unwrap();
+        extract("cars", "car.dat", dir.path()).unwrap();
+        let content = std::fs::read(dir.path().join("game/cars/car.dat")).unwrap();
+        assert_eq!(content, b"DATA");
+    }
+
+    #[test]
+    fn refuses_names_that_leave_the_target_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(extract("..", "car.dat", dir.path()).is_err());
+        assert!(extract("cars", "..\\car.dat", dir.path()).is_err());
+        assert!(!dir.path().join("car.dat").exists());
+    }
+
+    #[test]
+    fn language_comes_from_the_disc_folder() {
+        assert_eq!(detect_language(&disc(&["ITA"])), Some(GplLanguage::Ita));
         assert_eq!(
-            GplLanguage::from_iso_label("Deutsch"),
-            Some(GplLanguage::Ger)
-        );
-        assert_eq!(
-            GplLanguage::from_iso_label("Francais"),
-            Some(GplLanguage::Fra)
-        );
-        assert_eq!(
-            GplLanguage::from_iso_label("Italiano"),
-            Some(GplLanguage::Ita)
-        );
-        assert_eq!(
-            GplLanguage::from_iso_label("Espanol"),
-            Some(GplLanguage::Spa)
+            detect_language(&disc(&["US", "ENU"])),
+            Some(GplLanguage::Us)
         );
     }
 
     #[test]
-    fn test_language_display() {
-        assert_eq!(GplLanguage::Us.to_string(), "US");
-        assert_eq!(GplLanguage::Ger.to_string(), "GER");
+    fn unclear_language_is_not_guessed() {
+        assert_eq!(detect_language(&disc(&["DATA"])), None);
+        assert_eq!(detect_language(&disc(&["US", "ITA"])), None);
+    }
+
+    #[test]
+    fn language_codes_round_trip() {
+        for code in ["US", "UK", "GER", "FRA", "ITA", "SPA"] {
+            assert_eq!(code.parse::<GplLanguage>().unwrap().to_string(), code);
+        }
+        assert!("RUS".parse::<GplLanguage>().is_err());
     }
 }
