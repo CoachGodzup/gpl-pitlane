@@ -1,0 +1,11 @@
+# Materiale di terzi: resta in locale, nel repo ci sono solo i link (links.md)
+/gplps/
+/guides/
+/igor/
+/patches/
+/pribluda/
+/rasterizer/
+/source-refs/
+/gem/*
+!/gem/patch-format.md
+!/gem/verify_gpl67.py

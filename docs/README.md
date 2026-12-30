@@ -39,20 +39,22 @@ La ricerca non ha trovato CVE pubblicate per questi driver.
 
 ## Cartelle
 
-- `gplps/` pagine del progetto, manuali `.chm`/PDF, INI; `readme-1.08/` contiene i readme di tutte le patch
-- `gem/` sito, manuali `.chm`, readme
-- `patches/`, `pribluda/`, `rasterizer/`, `igor/`, `guides/`
-- `source-refs/` documentazione da progetti open source (sotto)
+- `links.md` indirizzi delle fonti esterne
 - `known-bugs/` bug da non riprodurre
-- `binaries/` programmi da analizzare, **esclusi da git**; hash e URL in `binaries/MANIFEST.md`
+- `gem/` formato delle patch XML e script di verifica
+- `binaries/` solo il manifest; i programmi da analizzare sono esclusi da git
+
+`gplps/`, `gem/`, `patches/`, `pribluda/`, `rasterizer/`, `igor/`, `guides/` e `source-refs/`
+contengono materiale di terzi: esistono solo nelle copie locali (vedi `.gitignore`).
+I percorsi citati qui e in `gem/verify_gpl67.py` presuppongono quelle copie.
 
 ## Codice utile su GitHub
 
 | Repo | Commit visto | Licenza | Perché |
 |---|---|---|---|
 | [Casqade/gplvr](https://github.com/Casqade/gplvr) | `1c336c7` | **nessuna trovata**: solo consultazione | `docs/patch-table.md` (232 punti di patch con indirizzi e funzioni), hook, patch XML |
-| [rodneyramsay/rd3d11](https://github.com/rodneyramsay/rd3d11) | `377248a` | GPL-3.0 | rasterizer DX11, API delle DLL, formato MIP; copia in `source-refs/rd3d11` |
-| [christoph-frick/nidhoeggr](https://github.com/christoph-frick/nidhoeggr) | `e9f8756` | GPL-3.0 | server e protocollo iGOR; copia in `source-refs/nidhoeggr` |
+| [rodneyramsay/rd3d11](https://github.com/rodneyramsay/rd3d11) | `377248a` | GPL-3.0 | rasterizer DX11, API delle DLL, formato MIP |
+| [christoph-frick/nidhoeggr](https://github.com/christoph-frick/nidhoeggr) | `e9f8756` | GPL-3.0 | server e protocollo iGOR |
 | [CoachGodzup/gpl-pitlane](https://github.com/CoachGodzup/gpl-pitlane) | `3a3aa53` | MIT | installer Rust/Tauri: ISO, ordine delle patch, INI |
 
 Le note di rd3d11 sono in parte generate automaticamente: da verificare sui binari.
@@ -65,8 +67,3 @@ Riusare codice GPL-3.0 vincola la licenza del nuovo progetto.
 - `GPU205026.zip`: link morto (404).
 - PCGamingWiki e gpladdons rispondono 403 ai download automatici.
 - ISO del gioco: non scaricata; serve la propria copia.
-
-## Diritti
-
-Manuali, pagine e readme appartengono ai rispettivi autori. Prima di rendere pubblico
-il repo, valutare se tenerli o sostituirli con i soli link.
